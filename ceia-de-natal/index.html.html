@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ceia de Natal em Família</title>
+  <style>
+    :root {
+      --verde: #0f3d2e;
+      --verde-escuro: #08241b;
+      --dourado: #d4af37;
+      --creme: #faf7f0;
+      --vermelho: #9e2a2b;
+      --texto: #1c2421;
+      --borda: #e5dec9;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--creme);
+      color: var(--texto);
+      padding: 20px 14px 48px;
+    }
+    .container { max-width: 760px; margin: 0 auto; }
+    header {
+      background: linear-gradient(135deg, var(--verde), var(--verde-escuro));
+      color: #fff;
+      border-radius: 16px;
+      padding: 22px;
+      border: 1px solid rgba(212, 175, 55, 0.45);
+      box-shadow: 0 10px 24px rgba(8, 36, 27, 0.14);
+    }
+    header h1 { margin: 0 0 6px; font-size: 1.5rem; }
+    header p { margin: 0; color: #f3e8c8; font-size: 0.95rem; }
+    .progresso-wrap { margin-top: 14px; }
+    .barra {
+      height: 10px;
+      background: rgba(255,255,255,0.18);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .barra > div {
+      height: 100%;
+      background: var(--dourado);
+      width: 0%;
+      transition: width 0.25s ease;
+    }
+    .acoes { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0; }
+    button, select, input {
+      font: inherit;
+      border-radius: 10px;
+      border: 1px solid var(--borda);
+      padding: 9px 12px;
+    }
+    button {
+      cursor: pointer;
+      background: #fff;
+      color: var(--verde);
+      font-weight: 600;
+    }
+    button.primario {
+      background: var(--verde);
+      color: #fff;
+      border-color: var(--verde);
+    }
+    button.ativo {
+      background: var(--dourado);
+      color: var(--verde-escuro);
+      border-color: var(--dourado);
+    }
+    .filtros { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 14px; }
+    .lista { display: grid; gap: 8px; }
+    .item {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      background: #fff;
+      border: 1px solid var(--borda);
+      border-radius: 12px;
+      padding: 12px 14px;
+    }
+    .item.feito .titulo { text-decoration: line-through; opacity: 0.6; }
+    .titulo { font-weight: 600; }
+    .meta { font-size: 0.85rem; color: #52605a; margin-top: 2px; }
+    .badge {
+      margin-left: auto;
+      font-size: 0.75rem;
+      font-weight: 700;
+      padding: 4px 8px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+    .badge-confirmar { background: #fff3cd; color: #7a5200; }
+    .badge-falta { background: #fde8e8; color: var(--vermelho); }
+    .badge-ok { background: #e6f4ea; color: var(--verde); }
+    .novo {
+      display: grid;
+      grid-template-columns: 1fr 140px auto;
+      gap: 8px;
+      margin-top: 18px;
+    }
+    @media (max-width: 600px) {
+      .novo { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>🎄 Ceia de Natal em Família</h1>
+      <p id="resumo-progresso">0 de 0 itens marcados</p>
+      <div class="progresso-wrap">
+        <div class="barra"><div id="barra-fill"></div></div>
+      </div>
+    </header>
+
+    <div class="acoes">
+      <button class="primario" id="btn-copiar">Copiar resumo para WhatsApp</button>
+      <button id="btn-reset">Repor lista original</button>
+    </div>
+
+    <div class="filtros" id="filtros-cat"></div>
+    <div class="filtros">
+      <label for="filtro-pessoa">Pessoa:</label>
+      <select id="filtro-pessoa"></select>
+    </div>
+
+    <div class="lista" id="lista"></div>
+
+    <form class="novo" id="form-novo">
+      <input id="novo-item" placeholder="Adicionar item (ex.: Gelo extra)" required />
+      <input id="novo-resp" placeholder="Responsável" value="A definir" />
+      <button class="primario" type="submit">Adicionar</button>
+    </form>
+  </div>
+
+  <script>
+    const STORAGE_KEY = "ceia_natal_familia_v1";
+    const INICIAL = [
+      { id: 1, categoria: "Carnes e Churrasco", item: "1 kg de linguiça", resp: "Kiel", status: "Pendente", checked: false },
+      { id: 2, categoria: "Carnes e Churrasco", item: "1 kg de carne para assar", resp: "Kiel", status: "Pendente", checked: false },
+      { id: 3, categoria: "Carnes e Churrasco", item: "Frango assado", resp: "Oseias", status: "Pendente", checked: false },
+      { id: 4, categoria: "Carnes e Churrasco", item: "Carne para assar na brasa", resp: "Oseias", status: "Pendente", checked: false },
+      { id: 5, categoria: "Carnes e Churrasco", item: "Carne (confirmar corte/peso)", resp: "Shirley", status: "Confirmar", checked: false },
+      { id: 6, categoria: "Carnes e Churrasco", item: "Maminha + carne extra", resp: "Lucas", status: "Pendente", checked: false },
+      { id: 7, categoria: "Carnes e Churrasco", item: "Carvão", resp: "Ozana", status: "Pendente", checked: false },
+      { id: 8, categoria: "Carnes e Churrasco", item: "Sal", resp: "Lucas", status: "Pendente", checked: false },
+      { id: 9, categoria: "Acompanhamentos", item: "Arroz", resp: "Oseias", status: "Pendente", checked: false },
+      { id: 10, categoria: "Acompanhamentos", item: "Farofa (duplicado)", resp: "Oseias e Shirley", status: "Confirmar", checked: false },
+      { id: 11, categoria: "Acompanhamentos", item: "Maionese", resp: "Oseias", status: "Pendente", checked: false },
+      { id: 12, categoria: "Acompanhamentos", item: "Salpicão", resp: "Shirley", status: "Pendente", checked: false },
+      { id: 13, categoria: "Acompanhamentos", item: "Macarronada", resp: "Shirley", status: "Pendente", checked: false },
+      { id: 14, categoria: "Acompanhamentos", item: "Vinagrete", resp: "Lucas", status: "Pendente", checked: false },
+      { id: 15, categoria: "Sobremesa", item: "Mousse", resp: "Kiel", status: "Pendente", checked: false },
+      { id: 16, categoria: "Bebidas", item: "Coca-Cola", resp: "Kiel", status: "Pendente", checked: false },
+      { id: 17, categoria: "Bebidas", item: "Refrigerantes (alinhar sabores)", resp: "Oseias, Shirley e Lucas", status: "Confirmar", checked: false },
+      { id: 18, categoria: "Bebidas", item: "Suco natural", resp: "Ozana", status: "Pendente", checked: false },
+      { id: 19, categoria: "Descartáveis e Extras", item: "Pratos", resp: "Ozana", status: "Pendente", checked: false },
+      { id: 20, categoria: "Descartáveis e Extras", item: "Gelo, copos, talheres e guardanapos", resp: "A definir", status: "Falta", checked: false }
+    ];
+
+    let itens = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null") || structuredClone(INICIAL);
+    let catAtiva = "Todas";
+    let pessoaAtiva = "Todas";
+
+    const salvar = () => localStorage.setItem(STORAGE_KEY, JSON.stringify(itens));
+
+    function render() {
+      const cats = ["Todas", ...new Set(itens.map(i => i.categoria))];
+      const filtrosCat = document.getElementById("filtros-cat");
+      filtrosCat.innerHTML = "";
+      cats.forEach(c => {
+        const b = document.createElement("button");
+        b.textContent = c;
+        if (c === catAtiva) b.classList.add("ativo");
+        b.onclick = () => { catAtiva = c; render(); };
+        filtrosCat.appendChild(b);
+      });
+
+      const pessoas = ["Todas", ...new Set(itens.map(i => i.resp))];
+      const sel = document.getElementById("filtro-pessoa");
+      sel.innerHTML = pessoas.map(p => `<option ${p === pessoaAtiva ? "selected" : ""}>${p}</option>`).join("");
+      sel.onchange = e => { pessoaAtiva = e.target.value; render(); };
+
+      const visiveis = itens.filter(i =>
+        (catAtiva === "Todas" || i.categoria === catAtiva) &&
+        (pessoaAtiva === "Todas" || i.resp === pessoaAtiva)
+      );
+
+      const lista = document.getElementById("lista");
+      lista.innerHTML = "";
+      visiveis.forEach(i => {
+        const el = document.createElement("div");
+        el.className = "item" + (i.checked ? " feito" : "");
+        const badgeClass = i.checked ? "badge-ok" : i.status === "Falta" ? "badge-falta" : "badge-confirmar";
+        const badgeText = i.checked ? "Pronto" : i.status;
+        el.innerHTML = `
+          <input type="checkbox" ${i.checked ? "checked" : ""} />
+          <div>
+            <div class="titulo">${i.item}</div>
+            <div class="meta">${i.categoria} · ${i.resp}</div>
+          </div>
+          <span class="badge ${badgeClass}">${badgeText}</span>
+        `;
+        el.querySelector("input").onchange = e => {
+          i.checked = e.target.checked;
+          salvar();
+          render();
+        };
+        lista.appendChild(el);
+      });
+
+      const feitos = itens.filter(i => i.checked).length;
+      document.getElementById("resumo-progresso").textContent = `${feitos} de ${itens.length} itens marcados`;
+      document.getElementById("barra-fill").style.width = `${itens.length ? (feitos / itens.length) * 100 : 0}%`;
+    }
+
+    document.getElementById("form-novo").onsubmit = e => {
+      e.preventDefault();
+      const nome = document.getElementById("novo-item").value.trim();
+      const resp = document.getElementById("novo-resp").value.trim() || "A definir";
+      if (!nome) return;
+      itens.push({
+        id: Date.now(),
+        categoria: catAtiva === "Todas" ? "Descartáveis e Extras" : catAtiva,
+        item: nome,
+        resp,
+        status: "Pendente",
+        checked: false
+      });
+      salvar();
+      e.target.reset();
+      document.getElementById("novo-resp").value = "A definir";
+      render();
+    };
+
+    document.getElementById("btn-copiar").onclick = () => {
+      const linhas = itens.map(i => `${i.checked ? "✅" : "⬜"} ${i.item} (${i.resp})`).join("\n");
+      navigator.clipboard?.writeText(`🎄 *Ceia de Natal em Família*\n\n${linhas}`);
+      alert("Resumo copiado para o WhatsApp!");
+    };
+
+    document.getElementById("btn-reset").onclick = () => {
+      itens = structuredClone(INICIAL);
+      salvar();
+      render();
+    };
+
+    render();
+  </script>
+</body>
+</html>
